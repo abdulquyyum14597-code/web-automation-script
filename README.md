@@ -10,8 +10,10 @@ Browser control for Claude Code without a browser extension or MCP server. A sma
 git clone https://github.com/abdulquyyum14597-code/webctl
 cd webctl
 pip install -e .            # puts `webctl` on PATH
-webctl install-skill        # teaches Claude Code to use it, in every project
+webctl install-skill        # adds /webctl to Claude Code in every project
 ```
+
+The skill is only used when you invoke it (`/webctl open my app and check the login form`). Until then it costs no tokens.
 
 It needs Python 3.10+. It uses your installed Google Chrome. Without Chrome, run `playwright install chromium`.
 
@@ -37,11 +39,10 @@ These mirror Claude in Chrome's protections. Every approval goes to you through 
 
 | Guardrail | Behaviour |
 |---|---|
-| Site permissions | The first use of a new domain asks you. Yes is remembered in `~/.webctl/config.json` under `allowed`. `localhost` is always allowed. |
+| Prompt frequency | By default it asks as often as Claude in Chrome's "act without asking" mode: never for ordinary browsing, only for the high-risk cases below. Set `"site_approval": true` to also be asked before each new domain. |
 | Blocklist | Domains in `blocked` are refused outright. Only `http`/`https` URLs work, so no `file:`, `chrome:` or `javascript:`. |
-| Redirects | If a click or script lands on an unapproved domain, it asks you. If you deny, the tab goes to `about:blank`. |
-| Sensitive sites | Hosts matching `sensitive` (banks, payments, crypto, `.gov`) ask every session and before every click, type or script. |
-| Risky actions | Clicks on elements like *buy, pay, send, post, delete, transfer* ask first (`risky_words`, `confirm_actions`). |
+| Sensitive sites | Hosts matching `sensitive` (banks, payments, crypto, `.gov`) ask once per browser session, including when a redirect lands there. If you deny, the tab goes to `about:blank`. |
+| Risky actions | Clicks on elements like *buy, pay, send, post, delete, transfer, sign up* ask first (`risky_words`, `confirm_actions`). |
 | Credentials | `type` refuses password and card fields. Use `webctl login <url>` to log in yourself, or `webctl secret <ref> <name>`. |
 | Secrets | Secrets live in `~/.webctl/secrets.env` (`name=value`, or `name@site.com=value` to lock a secret to one site). Their values are redacted from all output. |
 | File uploads | Ask you, listing the files. |
@@ -59,7 +60,7 @@ Popups time out to **No** after 2 minutes.
 ```json
 {
   "headless": false,
-  "site_approval": true,
+  "site_approval": false,
   "confirm_actions": true,
   "allowed": [],
   "blocked": [],

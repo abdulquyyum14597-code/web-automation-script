@@ -20,16 +20,18 @@ AUDIT = HOME / "audit.log"
 
 DEFAULTS = {
     "headless": False,
-    "site_approval": True,    # ask before the agent uses a domain for the first time
+    # Defaults match Claude in Chrome's "act without asking" mode: no per-site prompts,
+    # but high-risk actions (buy/send/post/delete, uploads) and sensitive sites still ask.
+    "site_approval": False,   # true = also ask before the first use of every new domain
     "confirm_actions": True,  # ask before clicks that buy/send/delete/post
-    "allowed": [],            # domains approved permanently
+    "allowed": [],            # domains approved permanently (used when site_approval is on)
     "blocked": [],            # domains never allowed
-    # Hosts containing any of these need approval every session and every write action.
+    # Hosts containing any of these need approval once per browser session.
     "sensitive": ["bank", "paypal", "stripe.com", "wise.com", "revolut", "venmo", "coinbase",
                   "binance", "kraken", "crypto", ".gov", "hmrc", "irs."],
     "risky_words": r"\b(buy|purchase|pay|checkout|check out|place order|order now|transfer|withdraw|"
-                   r"send|post|publish|tweet|reply|delete|remove|deactivate|close account|"
-                   r"cancel subscription|unsubscribe|confirm payment)\b",
+                   r"send|post|publish|tweet|reply|delete|deactivate|close account|create account|"
+                   r"sign up|cancel subscription|unsubscribe|confirm payment)\b",
 }
 LOCAL = {"localhost", "127.0.0.1", "::1"}
 
@@ -88,7 +90,7 @@ class Guard:
         if not sens and (not cfg["site_approval"] or matches(host, cfg["allowed"])):
             return None
         note = ("\n\nThis looks like a SENSITIVE site (finance/government). You will be asked again "
-                "next session and before every action here." if sens else
+                "next browser session." if sens else
                 "\n\nYes = allow this site from now on (edit ~/.webctl/config.json to revoke).")
         if not await confirm(f"Claude wants to use:\n\n{host}\n\nAllow?{note}"):
             return f"denied: the user did not approve {host}"
@@ -99,10 +101,9 @@ class Guard:
         return None
 
     async def check_action(self, verb, desc, host):
-        """Confirm risky clicks anywhere, and every write action on sensitive hosts."""
+        """Confirm high-risk actions (buy/send/post/delete...) before they happen."""
         cfg = self.cfg
-        risky = cfg["confirm_actions"] and re.search(cfg["risky_words"], desc or "", re.I)
-        if not (risky or self.sensitive(host)):
+        if not (cfg["confirm_actions"] and re.search(cfg["risky_words"], desc or "", re.I)):
             return None
         if await confirm(f"Claude wants to {verb}:\n\n\"{(desc or '')[:200]}\"\n\non {host}\n\nAllow?"):
             return None
