@@ -219,8 +219,9 @@ class Daemon:
         return f"{await self.header(page)}\ntabs: {len(self.ctx.pages)}"
 
     async def c_go(self, page, url):
-        if not re.match(r"^[a-z][a-z0-9+.-]*:", url, re.I):
-            url = "https://" + url
+        if "://" not in url and not re.match(r"^(about|javascript|data|file|chrome|view-source|blob):", url, re.I):
+            local = re.match(r"^(localhost|127\.0\.0\.1|\[::1\])(:|/|$)", url)
+            url = ("http://" if local else "https://") + url
         if err := await self.guard_url(url):
             return err
         await page.goto(url, wait_until="domcontentloaded", timeout=30000)
