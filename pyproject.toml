@@ -1,0 +1,19 @@
+[project]
+name = "webctl"
+version = "0.1.0"
+description = "Token-cheap browser control for Claude Code: a Playwright daemon + CLI with safety guardrails."
+requires-python = ">=3.10"
+dependencies = ["playwright>=1.45"]
+
+[project.scripts]
+webctl = "webctl.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["webctl"]
+
+[tool.setuptools.package-data]
+webctl = ["SKILL.md"]
