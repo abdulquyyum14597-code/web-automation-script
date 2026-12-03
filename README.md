@@ -7,8 +7,8 @@ Browser control for Claude Code without a browser extension or MCP server. A sma
 ## Install
 
 ```bash
-git clone https://github.com/abdulquyyum14597-code/webctl
-cd webctl
+git clone https://github.com/abdulquyyum14597-code/web-automation-script
+cd web-automation-script
 pip install -e .            # puts `webctl` on PATH
 webctl install-skill        # adds /webctl to Claude Code in every project
 ```
