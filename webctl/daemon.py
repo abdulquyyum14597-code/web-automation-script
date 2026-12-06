@@ -250,3 +250,16 @@ class Daemon:
         more = f"\n... {len(text) - offset - max} more chars (--offset {offset + max})" if len(text) > offset + max else ""
         return f"{await self.header(page)}\n{UNTRUSTED}\n{chunk}{more}"
 
+    async def target(self, page, target):
+        """Resolve 'e12' | 'x,y' | visible text -> (locator or None, (x,y) or None, description)."""
+        if re.fullmatch(r"e\d+", target):
+            loc = self.loc(page, target)
+            return loc, None, await loc.evaluate(DESCRIBE_JS, timeout=3000)
+        if m := re.fullmatch(r"(\d+),(\d+)", target):
+            x, y = int(m[1]), int(m[2])
+            desc = await page.evaluate(f"(() => {{ const e = document.elementFromPoint({x},{y}); "
+                                       f"return e ? ({DESCRIBE_JS})(e) : '' }})()")
+            return None, (x, y), desc
+        loc = page.get_by_text(target).first
+        return loc, None, target
+
