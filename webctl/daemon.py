@@ -412,3 +412,10 @@ class Daemon:
         return "stopping"
 
 
+def main():
+    HOME.mkdir(exist_ok=True)
+    asyncio.run(Daemon().run())
+
+
+if __name__ == "__main__":
+    main()
