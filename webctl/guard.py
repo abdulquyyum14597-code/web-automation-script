@@ -109,3 +109,27 @@ class Guard:
             return None
         return f"denied: the user did not approve '{verb} {desc[:60]}'"
 
+    # --- secrets: values never leave the daemon; output is redacted ---
+    def load_secrets(self):
+        s = {k[len("WEBCTL_SECRET_"):].lower(): v for k, v in os.environ.items()
+             if k.startswith("WEBCTL_SECRET_")}
+        if SECRETS.exists():
+            for line in SECRETS.read_text(encoding="utf-8-sig").splitlines():
+                if "=" in line and not line.lstrip().startswith("#"):
+                    k, v = line.split("=", 1)
+                    s[k.strip().lower()] = v.strip()
+        self.secrets = s
+        return s
+
+    def secret_for(self, name, host):
+        """Secrets may be bound to a domain as `name@domain=value` in secrets.env."""
+        s = self.load_secrets()
+        name = name.lower()
+        for key, val in s.items():
+            base, _, dom = key.partition("@")
+            if base == name and (not dom or matches(host, [dom])):
+                return val, None
+        if any(k.partition("@")[0] == name for k in s):
+            return None, f"denied: secret '{name}' is not bound to {host}"
+        return None, f"no secret named '{name}' (add it to {SECRETS})"
+
