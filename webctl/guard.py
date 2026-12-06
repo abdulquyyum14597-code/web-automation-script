@@ -74,3 +74,29 @@ class Guard:
     def sensitive(self, host):
         return any(p in host for p in self.cfg["sensitive"])
 
+    async def check_url(self, url):
+        """Return an error string if the agent may not use this URL, else None."""
+        if url in ("about:blank", ""):
+            return None
+        u = urlparse(url)
+        if u.scheme not in ("http", "https"):
+            return f"blocked: '{u.scheme}:' URLs are not allowed"
+        cfg, host = self.cfg, host_of(url)
+        if matches(host, cfg["blocked"]):
+            return f"blocked: {host} is on your blocklist"
+        if host in LOCAL or host in self.session:
+            return None
+        sens = self.sensitive(host)
+        if not sens and (not cfg["site_approval"] or matches(host, cfg["allowed"])):
+            return None
+        note = ("\n\nThis looks like a SENSITIVE site (finance/government). You will be asked again "
+                "next browser session." if sens else
+                "\n\nYes = allow this site from now on (edit ~/.webctl/config.json to revoke).")
+        if not await confirm(f"Claude wants to use:\n\n{host}\n\nAllow?{note}"):
+            return f"denied: the user did not approve {host}"
+        self.session.add(host)
+        if not sens:
+            cfg["allowed"] = sorted(set(cfg["allowed"]) | {host})
+            CONFIG.write_text(json.dumps(cfg, indent=2))
+        return None
+
