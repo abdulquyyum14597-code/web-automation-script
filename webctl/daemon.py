@@ -75,3 +75,15 @@ CRED_JS = r"""el => el.type === 'password' || /^cc-/.test(el.autocomplete || '')
   /card.?num|cvv|cvc|security.?code/i.test((el.name || '') + ' ' + (el.id || ''))"""
 
 
+def first_line(e):
+    return str(e).strip().splitlines()[0][:300]
+
+
+class Daemon:
+    def __init__(self):
+        self.guard = Guard()
+        self.logs, self.net, self.notices = {}, {}, []
+        self.lock = asyncio.Lock()
+        self.token = secrets.token_hex(16)
+        self.active = None
+
