@@ -167,3 +167,40 @@ class Daemon:
         await writer.drain()
         writer.close()
 
+    async def dispatch(self, cmd, args):
+        fn = getattr(self, "c_" + cmd, None)
+        if not fn:
+            return {"ok": False, "out": f"error: unknown command {cmd}"}
+        if self.active is None or self.active.is_closed():
+            self.active = self.ctx.pages[-1] if self.ctx.pages else await self.ctx.new_page()
+        page = self.active
+        try:
+            if cmd in WRITE_CMDS and (err := await self.guard_url(page.url)):
+                out = err
+            else:
+                out = await fn(page, **args) or ""
+                if cmd in NAV_CMDS and not out.startswith(("denied", "blocked", "error")):
+                    out = (await self.after_nav(self.active)) or out
+        except Exception as e:
+            out = f"error: {first_line(e)}"
+        if self.notices:
+            out += "\n" + "\n".join("! " + n for n in self.notices)
+            self.notices.clear()
+        out = self.guard.redact(out)
+        self.guard.audit(cmd, args, getattr(self.active, "url", ""), out)
+        return {"ok": not out.startswith(("error", "denied", "blocked")), "out": out}
+
+    async def guard_url(self, url):
+        return await self.guard.check_url(url)
+
+    async def after_nav(self, page):
+        """An action may have navigated somewhere unapproved: check, and back out if denied."""
+        try:
+            await page.wait_for_load_state("domcontentloaded", timeout=5000)
+        except Exception:
+            pass
+        if err := await self.guard_url(page.url):
+            await page.goto("about:blank")
+            return err
+        return None
+
