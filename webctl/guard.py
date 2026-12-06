@@ -36,3 +36,10 @@ DEFAULTS = {
 LOCAL = {"localhost", "127.0.0.1", "::1"}
 
 
+def load_config():
+    HOME.mkdir(exist_ok=True)
+    if not CONFIG.exists():
+        CONFIG.write_text(json.dumps(DEFAULTS, indent=2))
+    return {**DEFAULTS, **json.loads(CONFIG.read_text(encoding="utf-8-sig"))}
+
+
