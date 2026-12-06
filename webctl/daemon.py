@@ -204,3 +204,13 @@ class Daemon:
             return err
         return None
 
+    def loc(self, page, ref):
+        return page.locator(f'[data-webctl-ref="{ref}"]').first
+
+    async def header(self, page):
+        try:
+            title = await page.title()
+        except Exception:
+            title = ""
+        return f"[{title[:80]}] {page.url}"
+
