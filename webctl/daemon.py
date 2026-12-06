@@ -67,3 +67,11 @@ SNAP_JS = r"""({all, max, query}) => {
   return out.join('\n');
 }"""
 
+DESCRIBE_JS = r"""el => [el.getAttribute('aria-label'), el.labels?.[0]?.innerText, el.innerText,
+  /checkbox|radio|password/.test(el.type) ? '' : el.value, el.title]
+  .filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 200)"""
+
+CRED_JS = r"""el => el.type === 'password' || /^cc-/.test(el.autocomplete || '') ||
+  /card.?num|cvv|cvc|security.?code/i.test((el.name || '') + ' ' + (el.id || ''))"""
+
+
