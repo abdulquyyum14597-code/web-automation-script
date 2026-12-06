@@ -168,3 +168,5 @@ def _popup(message):
         return False  # no way to ask a human: deny
 
 
+if __name__ == "__main__":
+    sys.exit(0 if _popup(sys.argv[1]) else 1)
