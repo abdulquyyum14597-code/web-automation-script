@@ -77,3 +77,64 @@ It has code paths for Windows, macOS and Linux. The approval popups are native d
 
 If you used a virtual environment, activate it before running `webctl`. The approval popups start with the same Python that runs the daemon, so webctl has to be installed in that environment.
 
+## Using it with Claude Code
+
+The skill only runs when you ask for it, so it costs nothing until then. In Claude Code, type `/webctl` followed by what you want:
+
+```text
+/webctl open localhost:3000 and check that the login form works
+/webctl go to my staging site and tell me what the console errors are
+```
+
+Claude will run `webctl` commands through Bash. The first command opens the Chrome window by itself. When Claude is done you can close it with `webctl stop`.
+
+## Using it by hand
+
+You can run every command yourself. The usual loop is:
+
+1. `webctl go <url>` opens a page. URLs without a scheme get `https://`, and `localhost` gets `http://`.
+2. `webctl snap` lists what is visible and gives each element a ref like `e12`.
+3. Act on a ref: `webctl click e12`, `webctl type e3 "hello" --enter`, `webctl select e5 "Option"`.
+4. Run `snap` again when the page changes. Refs stay valid until the page navigates.
+
+`webctl find "sign in"` is like `snap` but only lists elements whose role or name contains that text, across the whole page. `webctl text` prints the readable text of the page in chunks, and you page through it with `--offset`. Use `snap`, `find` and `text` first. A screenshot costs far more.
+
+`click` also accepts visible text (`webctl click "Sign in"`) or coordinates (`webctl click 640,400`).
+
+To run a few commands in one go, pipe them into `run`. It stops at the first one that fails or is denied.
+
+```bash
+webctl run <<'EOF'
+go localhost:3000/login
+type e1 "alice"
+secret e2 app_password --enter
+wait --text "Dashboard"
+snap
+EOF
+```
+
+### Logging in
+
+Claude never types your passwords. `type` refuses password fields and card fields. For a site that needs a login, run:
+
+```bash
+webctl login https://example.com/login
+```
+
+The webctl browser opens on that page, you log in yourself, and then you click Yes in the popup. The session is stored in webctl's own Chrome profile (`~/.webctl/profile`), so you only do this once per site. This needs a visible browser, so `headless` must be `false`, which is the default.
+
+### Secrets
+
+For things like a test account password, put them in `~/.webctl/secrets.env`, one per line:
+
+```text
+app_password=hunter2
+db_pass@example.com=letmein
+```
+
+A name with `@domain` only works on that domain. You can also set an environment variable called `WEBCTL_SECRET_<NAME>`. Then `webctl secret e2 app_password` fills the field without Claude ever seeing the value, and the value is replaced with `<secret>` anywhere it would show up in output.
+
+### Screenshots
+
+`webctl shot` saves a JPEG to `~/.webctl/shots` and prints the path. Add `--full` for the whole page, `--ref e12` for one element, or `--out file.jpg` to choose the location. Only the 30 newest are kept.
+
