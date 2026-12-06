@@ -133,3 +133,17 @@ class Guard:
             return None, f"denied: secret '{name}' is not bound to {host}"
         return None, f"no secret named '{name}' (add it to {SECRETS})"
 
+    def redact(self, text):
+        for v in self.secrets.values():
+            if len(v) >= 4:
+                text = text.replace(v, "<secret>")
+        return text
+
+    def audit(self, cmd, args, url, result):
+        args = {k: v for k, v in args.items() if k != "text" or cmd != "type"}
+        line = json.dumps({"t": time.strftime("%Y-%m-%d %H:%M:%S"), "cmd": cmd, "args": args,
+                           "url": url, "ok": not result.startswith(("error", "denied", "blocked"))})
+        with AUDIT.open("a", encoding="utf-8") as f:
+            f.write(self.redact(line) + "\n")
+
+
