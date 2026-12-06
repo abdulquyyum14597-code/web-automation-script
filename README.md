@@ -182,3 +182,33 @@ webctl is meant to be safe enough to leave running while Claude works. The appro
 
 If you want to be asked before Claude uses any new domain, set `"site_approval": true`.
 
+## Config and files
+
+Everything lives in `~/.webctl` (on Windows, `C:\Users\you\.webctl`). The config file is `config.json` and it is created with defaults the first time you run anything:
+
+```json
+{
+  "headless": false,
+  "site_approval": false,
+  "confirm_actions": true,
+  "allowed": [],
+  "blocked": [],
+  "sensitive": ["bank", "paypal", "stripe.com", "..."],
+  "risky_words": "\\b(buy|purchase|pay|checkout|...)\\b"
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `headless` | Run Chrome with no window. Run `webctl stop` after changing it |
+| `site_approval` | Ask before the first use of every new domain |
+| `confirm_actions` | Ask before clicks and typing that match `risky_words` |
+| `allowed` | Domains you approved for good. Used when `site_approval` is on |
+| `blocked` | Domains that are never allowed |
+| `sensitive` | Hosts containing any of these ask once per session |
+| `risky_words` | Regex for the risky-action check |
+
+Other changes apply straight away, with no restart.
+
+The rest of the folder: `profile/` is the Chrome profile with your logins, `secrets.env` holds your secrets, `audit.log` is the command log, `shots/` and `downloads/` are screenshots and downloaded files, and `daemon.log` is where the browser process writes its errors.
+
