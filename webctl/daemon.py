@@ -152,3 +152,18 @@ class Daemon:
         if self.active is page:
             self.active = self.ctx.pages[-1] if self.ctx.pages else None
 
+    # ---------- request handling ----------
+    async def handle(self, reader, writer):
+        try:
+            req = json.loads(await reader.readline())
+            if not hmac.compare_digest(req.get("token", ""), self.token):
+                resp = {"ok": False, "out": "error: bad token"}
+            else:
+                async with self.lock:
+                    resp = await self.dispatch(req["cmd"], req.get("args", {}))
+        except Exception as e:
+            resp = {"ok": False, "out": f"error: {first_line(e)}"}
+        writer.write((json.dumps(resp) + "\n").encode())
+        await writer.drain()
+        writer.close()
+
