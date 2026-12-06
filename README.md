@@ -138,3 +138,30 @@ A name with `@domain` only works on that domain. You can also set an environment
 
 `webctl shot` saves a JPEG to `~/.webctl/shots` and prints the path. Add `--full` for the whole page, `--ref e12` for one element, or `--out file.jpg` to choose the location. Only the 30 newest are kept.
 
+## Commands
+
+| Command | What it does |
+|---|---|
+| `go URL`, `back`, `forward`, `reload` | Navigation |
+| `snap [--all] [--max N]` | Visible interactive elements with refs. `--all` covers the whole page |
+| `find TEXT` | Elements whose role or name contains TEXT |
+| `text [--max N] [--offset N] [--ref eN]` | Readable page text, paged |
+| `click T [--double] [--right]` | T is a ref, `x,y` or visible text |
+| `hover T` | Same targets as click |
+| `type REF TEXT [--enter] [--append]` | Fill a field. `--append` types key by key |
+| `secret REF NAME [--enter]` | Fill a field from your stored secrets |
+| `select REF VALUE` | Pick an option by label or value |
+| `press KEY` | For example `Enter`, `Escape`, `Control+a` |
+| `scroll [up\|down] [--amount px] [--ref eN]` | Scroll the page, or bring a ref into view |
+| `wait [--text T] [--gone T] [--url REGEX] [--ms N]` | With no options it waits for the network to go idle |
+| `shot [--full] [--ref eN] [--out path]` | Screenshot to a file |
+| `js "expr"` | Run JavaScript in the page. Add `return` for multiple statements |
+| `console [--pattern RE] [--clear]` | Recent console messages |
+| `net [--pattern RE] [--clear]` | Recent network responses |
+| `tabs`, `tab N`, `newtab [URL]`, `close [N]` | Tabs. New popups become the active tab |
+| `upload REF FILE...` | Set files on a file input (asks you first) |
+| `login URL` | You log in yourself in the browser window |
+| `run [FILE]` | Run commands from a file, or from stdin |
+| `status`, `start`, `stop` | Check on the browser, start it, close it |
+| `install-skill` | Install the Claude Code skill |
+
