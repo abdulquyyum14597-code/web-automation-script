@@ -389,3 +389,26 @@ class Daemon:
         await (self.ctx.pages[index] if index is not None else page).close()
         return await self.c_tabs(self.active) if self.active else "closed"
 
+    async def c_upload(self, page, ref, paths):
+        paths = [os.path.abspath(p) for p in paths]
+        if not await confirm(
+                f"Claude wants to upload these files to {host_of(page.url)}:\n\n" + "\n".join(paths) + "\n\nAllow?"):
+            return "denied: the user did not approve the upload"
+        await self.loc(page, ref).set_input_files(paths, timeout=8000)
+        return f"uploaded {len(paths)} file(s)"
+
+    async def c_login(self, page, url):
+        if load_config()["headless"]:
+            return "error: login needs a visible browser; set \"headless\": false in ~/.webctl/config.json and `webctl stop`"
+        if (out := await self.c_go(page, url)).startswith(("denied", "blocked", "error")):
+            return out
+        await page.bring_to_front()
+        ok = await confirm(f"Log in to {host_of(page.url)} in the webctl browser window yourself.\n\n"
+                           "Click Yes when you are logged in (No to cancel).", timeout=900)
+        return f"login {'done' if ok else 'cancelled'}: {await self.header(page)}"
+
+    async def c_stop(self, page):
+        asyncio.get_running_loop().call_later(0.2, lambda: asyncio.ensure_future(self.ctx.close()))
+        return "stopping"
+
+
