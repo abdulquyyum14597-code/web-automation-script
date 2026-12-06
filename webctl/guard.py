@@ -62,3 +62,15 @@ async def confirm(message, timeout=120):
         return False
 
 
+class Guard:
+    def __init__(self):
+        self.session = set()  # hosts approved for this browser session
+        self.secrets = {}
+
+    @property
+    def cfg(self):
+        return load_config()  # re-read so manual edits apply immediately
+
+    def sensitive(self, host):
+        return any(p in host for p in self.cfg["sensitive"])
+
