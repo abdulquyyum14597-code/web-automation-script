@@ -87,3 +87,33 @@ class Daemon:
         self.token = secrets.token_hex(16)
         self.active = None
 
+    # ---------- lifecycle ----------
+    async def run(self):
+        cfg = load_config()
+        for d in (SHOTS, DOWNLOADS):
+            d.mkdir(parents=True, exist_ok=True)
+        self.pw = await async_playwright().start()
+        kw = dict(headless=cfg["headless"], viewport={"width": 1280, "height": 800},
+                  accept_downloads=True, downloads_path=str(DOWNLOADS))
+        try:
+            self.ctx = await self.pw.chromium.launch_persistent_context(str(HOME / "profile"), channel="chrome", **kw)
+        except Exception:  # no Chrome installed: use Playwright's Chromium
+            self.ctx = await self.pw.chromium.launch_persistent_context(str(HOME / "profile"), **kw)
+        self.ctx.on("page", self.track)
+        for p in self.ctx.pages:
+            self.track(p)
+        if not self.ctx.pages:
+            await self.ctx.new_page()
+        self.active = self.ctx.pages[0]
+        closed = asyncio.Event()
+        self.ctx.on("close", lambda *_: closed.set())
+
+        server = await asyncio.start_server(self.handle, "127.0.0.1", 0, limit=2**24)
+        port = server.sockets[0].getsockname()[1]
+        STATE.write_text(json.dumps({"pid": os.getpid(), "port": port, "token": self.token}))
+        try:
+            await closed.wait()
+        finally:
+            server.close()
+            STATE.unlink(missing_ok=True)
+
