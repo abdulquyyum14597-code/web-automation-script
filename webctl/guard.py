@@ -51,3 +51,14 @@ def matches(host, domains):
     return any(host == d or host.endswith("." + d) for d in domains)
 
 
+async def confirm(message, timeout=120):
+    """Ask the human via an OS popup. Times out to 'No'."""
+    flags = 0x08000000 if sys.platform == "win32" else 0  # no console window
+    proc = await asyncio.create_subprocess_exec(sys.executable, "-m", "webctl.guard", message, creationflags=flags)
+    try:
+        return await asyncio.wait_for(proc.wait(), timeout) == 0
+    except asyncio.TimeoutError:
+        proc.kill()
+        return False
+
+
