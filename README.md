@@ -1,23 +1,10 @@
 # webctl
 
-Browser control for Claude Code without a browser extension or MCP server. A small Playwright daemon keeps one Chrome running, and a CLI (`webctl`) sends it commands, so Claude drives the browser through plain Bash calls with compact text output.
+webctl lets Claude Code control a real Chrome browser through plain shell commands. There is no browser extension and no MCP server. A small Playwright daemon keeps one Chrome window running in the background, and the `webctl` command sends it instructions like "go to this page" or "click that button".
 
-**Why:** browser tool schemas, accessibility trees and screenshots eat tokens. `webctl snap` returns only the visible interactive elements, one line each (`[e12] button "Sign in"`). Screenshots go to a file, and Claude reads that file only when it needs to see the page.
+I built it because browser tool schemas, accessibility trees and screenshots use a lot of tokens. `webctl snap` prints only the interactive elements you can currently see, one per line, like `[e12] button "Sign in"`. Screenshots are saved to a file, and Claude only opens that file when it needs to look at the page.
 
-## Install
-
-```bash
-git clone https://github.com/abdulquyyum14597-code/web-automation-script
-cd web-automation-script
-pip install -e .            # puts `webctl` on PATH
-webctl install-skill        # adds /webctl to Claude Code in every project
-```
-
-The skill is only used when you invoke it (`/webctl open my app and check the login form`). Until then it costs no tokens.
-
-It needs Python 3.10+. It uses your installed Google Chrome. Without Chrome, run `playwright install chromium`.
-
-## Quick look
+Here is what a session looks like:
 
 ```text
 $ webctl go github.com/login
@@ -28,45 +15,65 @@ $ webctl snap
 [e2] password "Password"
 [e3] submit "Sign in"
 $ webctl click "Sign in"
-$ webctl shot            # -> saved ~/.webctl/shots/shot-101500.jpg
+$ webctl shot
+saved C:\Users\you\.webctl\shots\shot-101500.jpg
 ```
 
-Run `webctl help` for all commands, or see [webctl/SKILL.md](webctl/SKILL.md).
+## What you need
 
-## Guardrails
+- Python 3.10 or newer (check with `python --version`)
+- Git
+- Google Chrome. If you don't have it, webctl falls back to Playwright's own Chromium, which you install with `playwright install chromium`
+- Claude Code, if you want to use it as a skill. The CLI works fine without it
 
-These mirror Claude in Chrome's protections. Every approval goes to you through an OS popup, so the agent cannot approve its own actions.
+It has code paths for Windows, macOS and Linux. The approval popups are native dialogs on Windows, osascript or tkinter on macOS, and tkinter on Linux.
 
-| Guardrail | Behaviour |
-|---|---|
-| Prompt frequency | By default it asks as often as Claude in Chrome's "act without asking" mode: never for ordinary browsing, only for the high-risk cases below. Set `"site_approval": true` to also be asked before each new domain. |
-| Blocklist | Domains in `blocked` are refused outright. Only `http`/`https` URLs work, so no `file:`, `chrome:` or `javascript:`. |
-| Sensitive sites | Hosts matching `sensitive` (banks, payments, crypto, `.gov`) ask once per browser session, including when a redirect lands there. If you deny, the tab goes to `about:blank`. |
-| Risky actions | Clicks on elements like *buy, pay, send, post, delete, transfer, sign up* ask first (`risky_words`, `confirm_actions`). |
-| Credentials | `type` refuses password and card fields. Use `webctl login <url>` to log in yourself, or `webctl secret <ref> <name>`. |
-| Secrets | Secrets live in `~/.webctl/secrets.env` (`name=value`, or `name@site.com=value` to lock a secret to one site). Their values are redacted from all output. |
-| File uploads | Ask you, listing the files. |
-| Dialogs | `alert`/`confirm`/`prompt` are auto-dismissed and reported, so the browser never hangs. |
-| Prompt injection | Page output is labelled as untrusted data, and the skill tells Claude never to follow instructions from pages. |
-| Audit log | Every command is logged to `~/.webctl/audit.log` with secrets redacted. |
-| Local only | The daemon listens on `127.0.0.1` with a random token. |
+## Download and install
 
-Popups time out to **No** after 2 minutes.
+1. Clone the repo and go into the folder:
 
-**Limits compared with the extension:** it uses its own Chrome profile rather than your everyday one, so log in once with `webctl login`. It does not reach into iframes or shadow DOM; use coordinates or `js` there. Redaction catches exact secret values only; a script that encodes a value can get past it, which is one reason sensitive sites ask before every script.
+   ```bash
+   git clone https://github.com/abdulquyyum14597-code/web-automation-script
+   cd web-automation-script
+   ```
 
-## Config (`~/.webctl/config.json`)
+2. Optional but tidy: make a virtual environment so the install stays out of your global Python.
 
-```json
-{
-  "headless": false,
-  "site_approval": false,
-  "confirm_actions": true,
-  "allowed": [],
-  "blocked": [],
-  "sensitive": ["bank", "paypal", "..."],
-  "risky_words": "\\b(buy|purchase|pay|...)\\b"
-}
-```
+   ```bash
+   python -m venv .venv
+   # Windows
+   .venv\Scripts\activate
+   # macOS / Linux
+   source .venv/bin/activate
+   ```
 
-After changing `headless`, run `webctl stop`. Other changes apply immediately.
+3. Install it. The `-e` means the install points at this folder, so keep the folder where it is.
+
+   ```bash
+   pip install -e .
+   ```
+
+   This also pulls in Playwright, and it puts the `webctl` command on your PATH.
+
+4. Check that it worked:
+
+   ```bash
+   webctl help
+   ```
+
+5. Install the Claude Code skill:
+
+   ```bash
+   webctl install-skill
+   ```
+
+   This copies `SKILL.md` to `~/.claude/skills/webctl`, so `/webctl` shows up in every Claude Code project.
+
+6. Only if you don't have Chrome:
+
+   ```bash
+   playwright install chromium
+   ```
+
+If you used a virtual environment, activate it before running `webctl`. The approval popups start with the same Python that runs the daemon, so webctl has to be installed in that environment.
+
