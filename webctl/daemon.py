@@ -299,3 +299,45 @@ class Daemon:
             await loc.press("Enter")
         return f"filled {ref} with secret '{name}'"
 
+    async def c_select(self, page, ref, value):
+        loc = self.loc(page, ref)
+        try:
+            await loc.select_option(label=value, timeout=5000)
+        except Exception:
+            await loc.select_option(value=value, timeout=5000)
+        return f"selected \"{value}\" in {ref}"
+
+    async def c_press(self, page, key):
+        await page.keyboard.press(key)
+        return f"pressed {key}"
+
+    async def c_hover(self, page, target):
+        loc, xy, _ = await self.target(page, target)
+        await (page.mouse.move(*xy) if xy else loc.hover(timeout=8000))
+        return f"hovered {target}"
+
+    async def c_scroll(self, page, direction="down", amount=600, ref=None):
+        if ref:
+            await self.loc(page, ref).scroll_into_view_if_needed(timeout=5000)
+            return f"scrolled {ref} into view"
+        await page.mouse.wheel(0, -amount if direction == "up" else amount)
+        await page.wait_for_timeout(300)
+        y = await page.evaluate("[scrollY, document.documentElement.scrollHeight - innerHeight]")
+        return f"scrolled {direction}: y={y[0]}/{y[1]}"
+
+    async def c_wait(self, page, text=None, gone=None, url=None, ms=None, timeout=15000):
+        if ms:
+            await page.wait_for_timeout(ms)
+        if text:
+            await page.get_by_text(text).first.wait_for(timeout=timeout)
+        if gone:
+            await page.get_by_text(gone).first.wait_for(state="hidden", timeout=timeout)
+        if url:
+            await page.wait_for_url(re.compile(url), timeout=timeout)
+        if not (ms or text or gone or url):
+            try:
+                await page.wait_for_load_state("networkidle", timeout=timeout)
+            except Exception:
+                pass
+        return f"ok {await self.header(page)}"
+
