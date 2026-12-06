@@ -212,3 +212,27 @@ Other changes apply straight away, with no restart.
 
 The rest of the folder: `profile/` is the Chrome profile with your logins, `secrets.env` holds your secrets, `audit.log` is the command log, `shots/` and `downloads/` are screenshots and downloaded files, and `daemon.log` is where the browser process writes its errors.
 
+## Known limits
+
+- It uses its own Chrome profile, not your everyday one, so log in once with `webctl login`.
+- It can't see inside iframes or shadow DOM. Use coordinates or `js` there.
+- The risky-action check looks at the element a `click` or `type` is aimed at. `press Enter`, `--enter` and `js` can still submit a form, so keep an eye on those.
+- Secret redaction matches exact values. A script that encodes a value can get around it, which is one reason sensitive sites ask before every script.
+- Anything that opens a popup (approvals, `login`) blocks the daemon until you answer it.
+
+## Troubleshooting
+
+- The browser won't start: read `~/.webctl/daemon.log`. If Chrome isn't installed, run `playwright install chromium`.
+- `webctl: command not found`: the virtual environment isn't active, or `pip install -e .` ran in a different Python.
+- Nothing happens when a command needs approval: look behind your other windows for the popup. It stays on top by default, but a full-screen app can hide it.
+- A config change didn't apply: only `headless` needs `webctl stop` and a fresh start.
+- The browser is stuck or you want a clean start: `webctl stop`, then run any command.
+
+## Uninstall
+
+```bash
+webctl stop
+pip uninstall webctl
+```
+
+Then delete `~/.webctl` and `~/.claude/skills/webctl`. Deleting `~/.webctl` also removes your saved logins and secrets.
