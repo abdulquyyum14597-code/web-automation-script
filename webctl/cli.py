@@ -99,3 +99,11 @@ def ensure_daemon():
     sys.exit(f"error: browser did not start; see {HOME / 'daemon.log'}")
 
 
+def send(cmd, args):
+    info = ensure_daemon()
+    with socket.create_connection(("127.0.0.1", info["port"]), timeout=1000) as s:
+        s.sendall((json.dumps({"token": info["token"], "cmd": cmd, "args": args}) + "\n").encode())
+        data = s.makefile("rb").readline()
+    return json.loads(data)
+
+
