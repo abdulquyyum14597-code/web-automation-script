@@ -33,3 +33,6 @@ DEFAULTS = {
                    r"send|post|publish|tweet|reply|delete|deactivate|close account|create account|"
                    r"sign up|cancel subscription|unsubscribe|confirm payment)\b",
 }
+LOCAL = {"localhost", "127.0.0.1", "::1"}
+
+
