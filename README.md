@@ -19,6 +19,21 @@ $ webctl shot
 saved C:\Users\you\.webctl\shots\shot-101500.jpg
 ```
 
+## Why a persistent Chrome profile
+
+webctl never attaches to your everyday Chrome. It starts its own Chrome with a profile stored in `~/.webctl/profile`, and it reuses that same profile every time. That is what persistent means here: cookies, local storage and logins survive `webctl stop` and survive a reboot. You log in to a site once with `webctl login`, and every later session starts already signed in.
+
+The profile also keeps Claude away from the rest of your browsing. It only contains the sites you signed in to through webctl. Your normal Chrome, with everything you are logged in to there, is never opened or touched. If you want to wipe all of it, delete the `profile` folder.
+
+## Why there is no browser extension
+
+Claude in Chrome is an extension that lives inside your own browser. webctl is a Python process that launches a separate Chrome, and that gives it a few safety properties I care about:
+
+- Nothing gets installed into your browser. There are no extension permissions to grant, and no extension that can see every tab you have open.
+- Approvals are OS popups outside the browser. A web page cannot click them, and neither can the agent.
+- The daemon only listens on `127.0.0.1` and needs a random token, so nothing else on the network can send it commands.
+- The whole thing is under 700 lines of Python. You can read all of it before you trust it, which is not something you can say about most browser tooling.
+
 ## What you need
 
 - Python 3.10 or newer (check with `python --version`)
