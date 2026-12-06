@@ -71,3 +71,31 @@ def build_parser():
     return p
 
 
+LOCAL_ONLY = {"start", "run", "install-skill", "help"}
+
+
+def connect_info():
+    try:
+        info = json.loads(STATE.read_text())
+        with socket.create_connection(("127.0.0.1", info["port"]), timeout=2):
+            return info
+    except Exception:
+        return None
+
+
+def ensure_daemon():
+    if info := connect_info():
+        return info
+    HOME.mkdir(exist_ok=True)
+    STATE.unlink(missing_ok=True)
+    flags = 0x00000008 | 0x00000200 | 0x08000000 if sys.platform == "win32" else 0  # detached, no window
+    log = open(HOME / "daemon.log", "w")
+    subprocess.Popen([sys.executable, "-m", "webctl.daemon"], stdout=log, stderr=log, stdin=subprocess.DEVNULL,
+                     creationflags=flags, start_new_session=sys.platform != "win32", close_fds=True)
+    for _ in range(150):
+        time.sleep(0.2)
+        if info := connect_info():
+            return info
+    sys.exit(f"error: browser did not start; see {HOME / 'daemon.log'}")
+
+
