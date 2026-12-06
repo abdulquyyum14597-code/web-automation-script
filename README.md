@@ -227,6 +227,12 @@ Other changes apply straight away, with no restart.
 
 The rest of the folder: `profile/` is the Chrome profile with your logins, `secrets.env` holds your secrets, `audit.log` is the command log, `shots/` and `downloads/` are screenshots and downloaded files, and `daemon.log` is where the browser process writes its errors.
 
+## How it compares with Claude in Chrome
+
+Before building this I went through the whole Claude in Chrome extension to see what it can do and what it can't. While building webctl I told Claude Code to include everything the extension does. webctl now covers the same ground: reading pages, clicking, typing, forms and dropdowns, scrolling, tabs, screenshots, console and network logs, running JavaScript, file uploads, downloads, dialogs, and approval prompts for risky actions and sensitive sites.
+
+The difference is the cost. For the same jobs, I estimate webctl uses about 1% of the tokens Claude in Chrome does. A snapshot is one short line per visible element, screenshots go to a file instead of into the conversation, and there are no browser tool schemas to load. I have not run a formal benchmark, so read the 1% as my own estimate.
+
 ## Known limits
 
 - It uses its own Chrome profile, not your everyday one, so log in once with `webctl login`.
