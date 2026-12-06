@@ -214,3 +214,39 @@ class Daemon:
             title = ""
         return f"[{title[:80]}] {page.url}"
 
+    # ---------- commands ----------
+    async def c_status(self, page):
+        return f"{await self.header(page)}\ntabs: {len(self.ctx.pages)}"
+
+    async def c_go(self, page, url):
+        if "://" not in url and not re.match(r"^(about|javascript|data|file|chrome|view-source|blob):", url, re.I):
+            local = re.match(r"^(localhost|127\.0\.0\.1|\[::1\])(:|/|$)", url)
+            url = ("http://" if local else "https://") + url
+        if err := await self.guard_url(url):
+            return err
+        await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+        return await self.after_nav(page) or await self.header(page)
+
+    async def c_back(self, page):
+        await page.go_back(wait_until="domcontentloaded")
+        return await self.header(page)
+
+    async def c_forward(self, page):
+        await page.go_forward(wait_until="domcontentloaded")
+        return await self.header(page)
+
+    async def c_reload(self, page):
+        await page.reload(wait_until="domcontentloaded")
+        return await self.header(page)
+
+    async def c_snap(self, page, all=False, max=150, query=None):
+        body = await page.evaluate(SNAP_JS, {"all": all, "max": max, "query": query})
+        return f"{await self.header(page)}\n{UNTRUSTED}\n{body or '(no matching elements)'}"
+
+    async def c_text(self, page, max=4000, offset=0, ref=None):
+        el = self.loc(page, ref) if ref else page.locator("body")
+        text = re.sub(r"\n\s*\n+", "\n", await el.inner_text(timeout=5000))
+        chunk = text[offset:offset + max]
+        more = f"\n... {len(text) - offset - max} more chars (--offset {offset + max})" if len(text) > offset + max else ""
+        return f"{await self.header(page)}\n{UNTRUSTED}\n{chunk}{more}"
+
