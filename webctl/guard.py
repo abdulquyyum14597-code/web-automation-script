@@ -18,3 +18,18 @@ CONFIG = HOME / "config.json"
 SECRETS = HOME / "secrets.env"
 AUDIT = HOME / "audit.log"
 
+DEFAULTS = {
+    "headless": False,
+    # Defaults match Claude in Chrome's "act without asking" mode: no per-site prompts,
+    # but high-risk actions (buy/send/post/delete, uploads) and sensitive sites still ask.
+    "site_approval": False,   # true = also ask before the first use of every new domain
+    "confirm_actions": True,  # ask before clicks that buy/send/delete/post
+    "allowed": [],            # domains approved permanently (used when site_approval is on)
+    "blocked": [],            # domains never allowed
+    # Hosts containing any of these need approval once per browser session.
+    "sensitive": ["bank", "paypal", "stripe.com", "wise.com", "revolut", "venmo", "coinbase",
+                  "binance", "kraken", "crypto", ".gov", "hmrc", "irs."],
+    "risky_words": r"\b(buy|purchase|pay|checkout|check out|place order|order now|transfer|withdraw|"
+                   r"send|post|publish|tweet|reply|delete|deactivate|close account|create account|"
+                   r"sign up|cancel subscription|unsubscribe|confirm payment)\b",
+}
