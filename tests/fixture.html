@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><title>webctl fixture</title></head>
+<body>
+  <h1>Test page</h1>
+  <form onsubmit="event.preventDefault(); document.getElementById('out').textContent = 'hello ' + this.user.value">
+    <label for="user">Username</label> <input id="user" name="user">
+    <label for="pw">Password</label> <input id="pw" type="password" name="pw">
+    <select id="color"><option value="r">Red</option><option value="g">Green</option></select>
+    <label><input type="checkbox" id="agree"> I agree</label>
+    <button type="submit">Sign in</button>
+  </form>
+  <p id="out"></p>
+  <button onclick="document.getElementById('out').textContent='ordered'">Place order</button>
+  <button onclick="alert('boom'); document.getElementById('out').textContent='after alert'">Alert me</button>
+  <button onclick="console.log('hi from page')">Log</button>
+  <a href="fixture.html#x">Same page link</a>
+  <div style="height:2000px"></div>
+  <button>Far button</button>
+</body></html>
