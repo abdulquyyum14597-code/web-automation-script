@@ -43,3 +43,11 @@ def load_config():
     return {**DEFAULTS, **json.loads(CONFIG.read_text(encoding="utf-8-sig"))}
 
 
+def host_of(url):
+    return (urlparse(url).hostname or "").lower()
+
+
+def matches(host, domains):
+    return any(host == d or host.endswith("." + d) for d in domains)
+
+
