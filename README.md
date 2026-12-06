@@ -165,3 +165,20 @@ A name with `@domain` only works on that domain. You can also set an environment
 | `status`, `start`, `stop` | Check on the browser, start it, close it |
 | `install-skill` | Install the Claude Code skill |
 
+## Safety
+
+webctl is meant to be safe enough to leave running while Claude works. The approvals are OS popups that you answer, so the agent can't approve its own actions. A popup that goes unanswered for 2 minutes counts as No. On a system with no way to show a popup (Linux without tkinter, for example) anything that needs approval is denied.
+
+- By default it behaves like Claude in Chrome with "act without asking" turned on: normal browsing doesn't prompt, and only the risky cases below do.
+- Clicks on things that look like buy, pay, send, post, delete, transfer or sign up ask first. The word list is `risky_words` in the config.
+- Sites with names like banks, payment services, crypto exchanges and `.gov` ask once per browser session. This includes a redirect that lands on one. If you say No, the tab goes to `about:blank`.
+- Only `http` and `https` work, so no `file:`, `chrome:` or `javascript:` URLs.
+- Domains in `blocked` are refused outright.
+- File uploads ask you first and list the files.
+- `alert`, `confirm` and `prompt` dialogs are dismissed automatically and reported, so the browser never hangs on one.
+- Page output is labelled as untrusted data, and the skill tells Claude not to follow instructions it finds on a page.
+- Every command goes into `~/.webctl/audit.log` with secrets redacted.
+- The daemon only listens on `127.0.0.1` and needs a random token that is made each time it starts.
+
+If you want to be asked before Claude uses any new domain, set `"site_approval": true`.
+
