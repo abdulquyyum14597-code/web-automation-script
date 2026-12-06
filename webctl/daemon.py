@@ -341,3 +341,14 @@ class Daemon:
                 pass
         return f"ok {await self.header(page)}"
 
+    async def c_shot(self, page, full=False, ref=None, out=None, quality=60):
+        path = os.path.abspath(out) if out else str(SHOTS / f"shot-{time.strftime('%H%M%S')}.jpg")
+        kw = {"path": path, "type": "jpeg", "quality": quality}
+        if ref:
+            await self.loc(page, ref).screenshot(timeout=8000, **kw)
+        else:
+            await page.screenshot(full_page=full, **kw)
+        for old in sorted(SHOTS.glob("shot-*.jpg"), key=os.path.getmtime)[:-30]:
+            old.unlink(missing_ok=True)  # keep the 30 newest
+        return f"saved {path}"
+
