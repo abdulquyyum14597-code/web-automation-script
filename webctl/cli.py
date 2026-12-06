@@ -107,3 +107,39 @@ def send(cmd, args):
     return json.loads(data)
 
 
+def run_one(parser, argv):
+    ns = vars(parser.parse_args(argv))
+    cmd = ns.pop("cmd")
+    if cmd == "help":
+        parser.print_help()
+        return True
+    if cmd == "start":
+        ensure_daemon()
+        print("browser running")
+        return True
+    if cmd == "install-skill":
+        dest = os.path.join(os.path.expanduser("~"), ".claude", "skills", "webctl")
+        os.makedirs(dest, exist_ok=True)
+        with resources.as_file(resources.files("webctl") / "SKILL.md") as src:
+            shutil.copy(src, os.path.join(dest, "SKILL.md"))
+        print(f"installed skill to {dest}")
+        return True
+    if cmd == "run":
+        lines = (sys.stdin if ns["file"] == "-" else open(ns["file"], encoding="utf-8")).read().splitlines()
+        for line in lines:
+            line = line.lstrip("﻿")  # PowerShell pipes add a BOM
+            if line.strip() and not line.lstrip().startswith("#"):
+                print(f"> {line.strip()}")
+                if not run_one(parser, shlex.split(line, posix=True)):
+                    return False
+        return True
+    if cmd == "stop" and not connect_info():
+        print("not running")
+        return True
+    if cmd == "find":
+        cmd, ns = "snap", {"query": ns["query"], "max": ns["max"], "all": True}
+    resp = send(cmd, ns)
+    print(resp["out"])
+    return resp["ok"]
+
+
