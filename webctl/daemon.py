@@ -117,3 +117,38 @@ class Daemon:
             server.close()
             STATE.unlink(missing_ok=True)
 
+    def track(self, page):
+        self.logs[page], self.net[page] = [], []
+        self.active = page  # popups / new tabs become active
+        page.on("console", lambda m: self._log(page, f"[{m.type}] {m.text}"))
+        page.on("pageerror", lambda e: self._log(page, f"[pageerror] {first_line(e)}"))
+        page.on("dialog", lambda d: asyncio.ensure_future(self._dialog(page, d)))
+        page.on("response", lambda r: self._push(self.net[page], f"{r.status} {r.request.method} {r.url[:150]}"))
+        page.on("download", lambda d: asyncio.ensure_future(self._download(d)))
+        page.on("close", lambda *_: self._closed(page))
+
+    def _push(self, buf, item, cap=300):
+        buf.append(item)
+        del buf[:-cap]
+
+    def _log(self, page, msg):
+        self._push(self.logs[page], msg[:500])
+
+    async def _dialog(self, page, d):
+        # Never let alert/confirm/prompt block the browser.
+        msg = f"{d.type} dialog auto-dismissed: {d.message[:200]}"
+        self._log(page, f"[dialog] {msg}")
+        self.notices.append(msg)
+        await d.dismiss()
+
+    async def _download(self, d):
+        path = DOWNLOADS / d.suggested_filename
+        await d.save_as(path)
+        self.notices.append(f"downloaded: {path}")
+
+    def _closed(self, page):
+        self.logs.pop(page, None)
+        self.net.pop(page, None)
+        if self.active is page:
+            self.active = self.ctx.pages[-1] if self.ctx.pages else None
+
