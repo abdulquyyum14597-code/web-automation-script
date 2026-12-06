@@ -352,3 +352,40 @@ class Daemon:
             old.unlink(missing_ok=True)  # keep the 30 newest
         return f"saved {path}"
 
+    async def c_js(self, page, code):
+        res = await page.evaluate(f"async () => {{ return ({code}); }}") if "return" not in code \
+            else await page.evaluate(f"async () => {{ {code} }}")
+        out = res if isinstance(res, str) else json.dumps(res, default=str)
+        return f"{UNTRUSTED}\n{out[:4000] if out is not None else 'undefined'}"
+
+    async def c_console(self, page, pattern=None, clear=False, limit=40):
+        lines = [l for l in self.logs.get(page, []) if not pattern or re.search(pattern, l, re.I)]
+        if clear:
+            self.logs[page] = []
+        return "\n".join(lines[-limit:]) or "(no console messages)"
+
+    async def c_net(self, page, pattern=None, clear=False, limit=40):
+        lines = [l for l in self.net.get(page, []) if not pattern or re.search(pattern, l, re.I)]
+        if clear:
+            self.net[page] = []
+        return "\n".join(lines[-limit:]) or "(no requests)"
+
+    async def c_tabs(self, page):
+        rows = []
+        for i, p in enumerate(self.ctx.pages):
+            rows.append(f"{'*' if p is page else ' '}{i} {await self.header(p)}")
+        return "\n".join(rows)
+
+    async def c_tab(self, page, index):
+        self.active = self.ctx.pages[index]
+        await self.active.bring_to_front()
+        return await self.header(self.active)
+
+    async def c_newtab(self, page, url=None):
+        p = await self.ctx.new_page()  # 'page' event makes it active
+        return await self.c_go(p, url) if url else "opened new tab"
+
+    async def c_close(self, page, index=None):
+        await (self.ctx.pages[index] if index is not None else page).close()
+        return await self.c_tabs(self.active) if self.active else "closed"
+
