@@ -100,3 +100,12 @@ class Guard:
             CONFIG.write_text(json.dumps(cfg, indent=2))
         return None
 
+    async def check_action(self, verb, desc, host):
+        """Confirm high-risk actions (buy/send/post/delete...) before they happen."""
+        cfg = self.cfg
+        if not (cfg["confirm_actions"] and re.search(cfg["risky_words"], desc or "", re.I)):
+            return None
+        if await confirm(f"Claude wants to {verb}:\n\n\"{(desc or '')[:200]}\"\n\non {host}\n\nAllow?"):
+            return None
+        return f"denied: the user did not approve '{verb} {desc[:60]}'"
+
