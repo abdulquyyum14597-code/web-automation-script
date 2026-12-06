@@ -143,3 +143,11 @@ def run_one(parser, argv):
     return resp["ok"]
 
 
+def main():
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")  # page text can be any language
+    sys.exit(0 if run_one(build_parser(), sys.argv[1:]) else 1)
+
+
+if __name__ == "__main__":
+    main()
