@@ -263,3 +263,39 @@ class Daemon:
         loc = page.get_by_text(target).first
         return loc, None, target
 
+    async def c_click(self, page, target, double=False, right=False):
+        loc, xy, desc = await self.target(page, target)
+        if err := await self.guard.check_action("click", desc, host_of(page.url)):
+            return err
+        kw = {"button": "right" if right else "left", "click_count": 2 if double else 1}
+        if xy:
+            await page.mouse.click(*xy, **kw)
+        else:
+            await loc.click(timeout=8000, **kw)
+        await page.wait_for_timeout(300)
+        return f"clicked {target} \"{desc[:60]}\"\n{await self.header(self.active)}"
+
+    async def c_type(self, page, ref, text, enter=False, append=False):
+        loc = self.loc(page, ref)
+        if await loc.evaluate(CRED_JS, timeout=3000):
+            return "denied: that is a password/payment field. Use `webctl secret <ref> <name>` or `webctl login`."
+        if err := await self.guard.check_action("type into", await loc.evaluate(DESCRIBE_JS), host_of(page.url)):
+            return err
+        if append:
+            await loc.press_sequentially(text, timeout=8000)
+        else:
+            await loc.fill(text, timeout=8000)
+        if enter:
+            await loc.press("Enter")
+        return f"typed into {ref}" + (" + Enter" if enter else "")
+
+    async def c_secret(self, page, ref, name, enter=False):
+        value, err = self.guard.secret_for(name, host_of(page.url))
+        if err:
+            return err
+        loc = self.loc(page, ref)
+        await loc.fill(value, timeout=8000)
+        if enter:
+            await loc.press("Enter")
+        return f"filled {ref} with secret '{name}'"
+
