@@ -147,3 +147,24 @@ class Guard:
             f.write(self.redact(line) + "\n")
 
 
+def _popup(message):
+    if sys.platform == "win32":
+        import ctypes
+        # MB_YESNO | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND
+        return ctypes.windll.user32.MessageBoxW(0, message, "webctl: approval needed",
+                                                0x4 | 0x30 | 0x40000 | 0x10000) == 6
+    try:
+        import tkinter
+        from tkinter import messagebox
+        root = tkinter.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        return messagebox.askyesno("webctl: approval needed", message)
+    except Exception:
+        if sys.platform == "darwin":
+            r = subprocess.run(["osascript", "-e", f'display dialog {json.dumps(message)} '
+                                'buttons {"No","Yes"} default button "No"'], capture_output=True)
+            return b"Yes" in r.stdout
+        return False  # no way to ask a human: deny
+
+
