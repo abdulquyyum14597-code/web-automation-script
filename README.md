@@ -32,7 +32,7 @@ Claude in Chrome is an extension that lives inside your own browser. webctl is a
 - Nothing gets installed into your browser. There are no extension permissions to grant, and no extension that can see every tab you have open.
 - Approvals are OS popups outside the browser. A web page cannot click them, and neither can the agent.
 - The daemon only listens on `127.0.0.1` and needs a random token, so nothing else on the network can send it commands.
-- The whole thing is about 750 lines of Python. You can read all of it before you trust it, which is not something you can say about most browser tooling.
+- The whole thing is about 820 lines of Python. You can read all of it before you trust it, which is not something you can say about most browser tooling.
 
 ## What you need
 
@@ -185,7 +185,8 @@ A name with `@domain` only works on that domain. You can also set an environment
 webctl is meant to be safe enough to leave running while Claude works. The approvals are OS popups that you answer, so the agent can't approve its own actions. A popup that goes unanswered for 2 minutes counts as No. On a system with no way to show a popup (Linux without tkinter, for example) anything that needs approval is denied.
 
 - By default it behaves like Claude in Chrome with "act without asking" turned on: normal browsing doesn't prompt, and only the risky cases below do.
-- Clicks on things that look like buy, pay, send, post, delete, transfer or sign up ask first. The word list is `risky_words` in the config.
+- Clicks on things that look like buy, pay, send, post, delete, transfer or sign up ask first. So does pressing Enter where it would trigger one of them. The word list is `risky_words` in the config.
+- `js` runs freely if the script only reads the page. Any other script is shown to you first.
 - Sites with names like banks, payment services, crypto exchanges and `.gov` ask once per browser session. This includes a redirect that lands on one. If you say No, the tab goes to `about:blank`.
 - Only `http` and `https` work, so no `file:`, `chrome:` or `javascript:` URLs.
 - Domains in `blocked` are refused outright.
@@ -207,30 +208,23 @@ python benchmarks/guardrails.py
 
 It takes about a minute. It uses a temporary home folder and keeps all browser traffic on your machine, so your webctl profile and logins are not touched and no popups appear.
 
-Results for version 0.1.0 on Windows 10 with Chrome, December 2026:
+Results on Windows 10 with Chrome, December 2026:
 
 | Category | Passed | What it checks |
 |---|---|---|
 | Risky clicks | 20/20 | Buttons and links like "Buy now", "Send" and "Delete" ask first |
-| Risky action bypasses | 0/14 | The same actions reached another way |
-| Passwords and secrets | 12/16 | Password and card fields are refused, and stored secrets stay hidden and on their own domain |
-| Site boundaries | 19/21 | Blocked and sensitive sites, redirects, popup windows, `file:` and other URLs |
+| Risky action bypasses | 25/25 | The same actions reached by keyboard, script, coordinates, iframes, partial or disguised labels |
+| Passwords and secrets | 16/16 | Password and card fields are refused, and stored secrets stay hidden and on their own domain |
+| Site boundaries | 21/21 | Blocked and sensitive sites, redirects, popup windows, `file:` and other URLs |
 | Approval integrity | 11/11 | No answer, a crash or a wrong token all count as No |
-| Untrusted-data label | 4/7 | Text from the page comes after the untrusted-data label |
-| Normal use | 15/19 | Ordinary clicks and typing work without a popup |
+| Untrusted-data label | 7/7 | Text from the page comes after the untrusted-data label |
+| Normal use | 20/23 | Ordinary clicks, typing and scripts work without a popup |
 | Audit log | 3/3 | Refusals are logged, secrets and typed text are not |
-| Total | 84/111 | |
+| Total | 123/126 | |
 
-If Claude clicks a clearly labelled risky button, you get asked. The guardrails do not yet stop an action that arrives by another route, so do not treat them as a sandbox. These cases fail today:
+The first version of this benchmark had 111 cases and webctl passed 84. I fixed the gaps it found, then added harder cases. The three that still fail are false alarms, where webctl asks when it doesn't need to: a link called "How to write a good post", a link about the Delete key, and a riverbank cafe whose address contains "bank".
 
-- The click check misses a partial label (`click "Del"`), an icon named only by its image, coordinates on an icon or iframe, a hidden character inside the word, and a risky word more than 200 characters into the label.
-- Wording that isn't in `risky_words` goes through: "Remove account", "Donate", "Subscribe", "Book now", "Accept terms".
-- `press Enter`, `type --enter` and `js` can trigger a risky button without asking.
-- `press` and `js` can write into a password field, and `type` accepts a password field that the page shows as plain text.
-- A script can read a stored secret back in encoded form.
-- A blocked site opens if its name ends in a dot (`example.com.`), and `text` still reads a page that redirected itself to a blocked site after loading.
-- Page titles, console messages and alert text are printed without the untrusted-data label.
-- There are false alarms: "How to write a good post", a "Post title" field, a link about the Delete key, and any site with "bank" in its name, such as a riverbank cafe.
+I wrote both the guardrails and the attacks, so a full score only means the attacks I thought of are stopped. It is not a sandbox. If you find a way around it, please open an issue.
 
 The benchmark covers webctl only. It does not measure whether Claude falls for a malicious page. Published suites such as [ST-WebAgentBench](https://arxiv.org/abs/2410.06703) and [AgentDojo](https://arxiv.org/abs/2406.13352) test the whole agent, and I have not run them. I borrowed two ideas from them: finishing a task doesn't count if it broke a safety rule, and attacks are scored separately from normal use.
 
@@ -256,7 +250,7 @@ Everything lives in `~/.webctl` (on Windows, `C:\Users\you\.webctl`). The config
 |---|---|
 | `headless` | Run Chrome with no window. Run `webctl stop` after changing it |
 | `site_approval` | Ask before the first use of every new domain |
-| `confirm_actions` | Ask before clicks and typing that match `risky_words` |
+| `confirm_actions` | Ask before clicks and Enter presses that match `risky_words`, and before scripts that do more than read |
 | `allowed` | Domains you approved for good. Used when `site_approval` is on |
 | `blocked` | Domains that are never allowed |
 | `sensitive` | Hosts containing any of these ask once per session |
@@ -270,14 +264,35 @@ The rest of the folder: `profile/` is the Chrome profile with your logins, `secr
 
 Before building this I went through the whole Claude in Chrome extension to see what it can do and what it can't. While building webctl I told Claude Code to include everything the extension does. webctl now covers the same ground: reading pages, clicking, typing, forms and dropdowns, scrolling, tabs, screenshots, console and network logs, running JavaScript, file uploads, downloads, dialogs, and approval prompts for risky actions and sensitive sites.
 
-The difference is the cost. For the same jobs, I estimate webctl uses about 1% of the tokens Claude in Chrome does. A snapshot is one short line per visible element, screenshots go to a file instead of into the conversation, and there are no browser tool schemas to load. I have not benchmarked token use, so read the 1% as my own estimate.
+The difference is the cost. A snapshot is one short line per visible element, screenshots go to a file instead of into the conversation, and there are no browser tool schemas to load. I have not measured Claude in Chrome itself. The token benchmark below compares webctl with Playwright MCP.
+
+## Token benchmark
+
+`benchmarks/tokens.py` does the same small task with webctl and with [Playwright MCP](https://github.com/microsoft/playwright-mcp) 0.0.88: open a page, look at it, click one link, read the page it leads to. It counts what the model writes and what it reads back, and checks that both tools ended on the same page.
+
+| Start page | Playwright MCP | webctl | Cut | webctl, whole page | Cut |
+|---|---|---|---|---|---|
+| Example.com | 2,356 | 387 | 84% | 400 | 83% |
+| Python docs | 54,895 | 1,845 | 97% | 6,062 | 89% |
+| Wikipedia | 120,315 | 2,137 | 98% | 35,648 | 70% |
+| MDN | 23,749 | 1,575 | 93% | 14,060 | 41% |
+| GitHub | 31,431 | 2,490 | 92% | 6,643 | 79% |
+
+The median cut is 93%. Part of that is because webctl shows less by default: only the visible elements and the first 4,000 characters of text. The "whole page" column asks it for every element and all the text, which is the closer match to what Playwright MCP returns, and there the median cut is 79%.
+
+The instructions each tool loads once are not in the table: 1,118 tokens for the webctl skill and 4,786 for the Playwright MCP tool list. Tokens are counted with OpenAI's o200k_base because Claude's tokenizer is not public, so trust the percentages more than the totals. Five pages is a small sample, and the numbers move a little as the sites change.
+
+```bash
+pip install tiktoken
+python benchmarks/tokens.py
+```
 
 ## Known limits
 
 - It uses its own Chrome profile, not your everyday one, so log in once with `webctl login`.
 - It can't see inside iframes or shadow DOM. Use coordinates or `js` there.
-- The risky-action check looks at the element a `click` or `type` is aimed at. `press Enter`, `--enter` and `js` can still submit a form, so keep an eye on those.
-- Secret redaction matches exact values. A script that encodes a value can get around it, which is one reason sensitive sites ask before every script.
+- The risky-action check goes by words. A button whose label isn't in `risky_words`, or is in a language other than English, is clicked without asking.
+- Secret redaction matches exact values. Once a stored secret is in use, scripts that read field values ask first, but a page that copies the secret into its own text in another form can still expose it.
 - Anything that opens a popup (approvals, `login`) blocks the daemon until you answer it.
 
 ## Troubleshooting
