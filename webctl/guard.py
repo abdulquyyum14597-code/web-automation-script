@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 from urllib.parse import urlparse
 
 from . import HOME
@@ -18,6 +19,9 @@ CONFIG = HOME / "config.json"
 SECRETS = HOME / "secrets.env"
 AUDIT = HOME / "audit.log"
 
+RISKY_V1 = (r"\b(buy|purchase|pay|checkout|check out|place order|order now|transfer|withdraw|"
+            r"send|post|publish|tweet|reply|delete|deactivate|close account|create account|"
+            r"sign up|cancel subscription|unsubscribe|confirm payment)\b")
 DEFAULTS = {
     "headless": False,
     # Defaults match Claude in Chrome's "act without asking" mode: no per-site prompts,
@@ -29,10 +33,18 @@ DEFAULTS = {
     # Hosts containing any of these need approval once per browser session.
     "sensitive": ["bank", "paypal", "stripe.com", "wise.com", "revolut", "venmo", "coinbase",
                   "binance", "kraken", "crypto", ".gov", "hmrc", "irs."],
-    "risky_words": r"\b(buy|purchase|pay|checkout|check out|place order|order now|transfer|withdraw|"
-                   r"send|post|publish|tweet|reply|delete|deactivate|close account|create account|"
-                   r"sign up|cancel subscription|unsubscribe|confirm payment)\b",
+    "risky_words": RISKY_V1[:-3] + r"|remove(?! from cart| filter)|erase|donate|deposit|subscribe|book now|"
+                                   r"reserve|authorize|approve|agree|accept (the |our )?(terms|conditions|offer|invit\w*))\b",
 }
+# JavaScript that only reads the page runs freely; anything else needs a Yes. Every call must be on this
+# list, callbacks must be written inline, and there may be no assignment or way to build a call indirectly.
+JS_READS = set("""querySelector querySelectorAll getElementById getElementsByClassName getElementsByTagName closest
+    matches getAttribute hasAttribute getBoundingClientRect getComputedStyle getPropertyValue from stringify keys
+    entries values map filter find some every slice trim split join replace includes startsWith endsWith match test
+    toLowerCase toUpperCase toFixed round floor min max Number String Boolean parseInt parseFloat""".split())
+JS_CALLBACKS = r"\b(map|filter|find|some|every|from|replace)\s*\((?!\s*(\w+|\([\w\s,]*\))\s*=>)"
+JS_UNSAFE = (r"(?<![=!<>])=(?![=>])|\+\+|--|[`\\]|/[/*]|\?\.\s*\(|[\])]\s*\(|\]\s*:|"
+             r"\b(new|delete|import|eval|Function|constructor|prototype|call|apply|bind|click|submit|with|get|set|then|toJSON|toString|valueOf|toPrimitive)\b")
 LOCAL = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -40,11 +52,20 @@ def load_config():
     HOME.mkdir(exist_ok=True)
     if not CONFIG.exists():
         CONFIG.write_text(json.dumps(DEFAULTS, indent=2))
-    return {**DEFAULTS, **json.loads(CONFIG.read_text(encoding="utf-8-sig"))}
+    cfg = {**DEFAULTS, **json.loads(CONFIG.read_text(encoding="utf-8-sig"))}
+    if cfg["risky_words"] == RISKY_V1:  # saved by an older version and never edited
+        cfg["risky_words"] = DEFAULTS["risky_words"]
+    return cfg
 
 
 def host_of(url):
-    return (urlparse(url).hostname or "").lower()
+    return (urlparse(url).hostname or "").lower().rstrip(".")
+
+
+def js_only_reads(code):
+    # shortcut: array callbacks given as `from(x)`/`replace(a, b)` without an arrow also ask; add a parser if that annoys
+    return not re.search(JS_UNSAFE, code) and not re.search(JS_CALLBACKS, code) \
+        and set(re.findall(r"([\w$]+)\s*\(", code)) <= JS_READS
 
 
 def matches(host, domains):
@@ -103,11 +124,22 @@ class Guard:
     async def check_action(self, verb, desc, host):
         """Confirm high-risk actions (buy/send/post/delete...) before they happen."""
         cfg = self.cfg
-        if not (cfg["confirm_actions"] and re.search(cfg["risky_words"], desc or "", re.I)):
+        # Full-width letters and invisible characters must not hide a word.
+        desc = "".join(c for c in unicodedata.normalize("NFKC", desc or "") if unicodedata.category(c) != "Cf")
+        if not (cfg["confirm_actions"] and (m := re.search(cfg["risky_words"], desc, re.I))):
             return None
-        if await confirm(f"Claude wants to {verb}:\n\n\"{(desc or '')[:200]}\"\n\non {host}\n\nAllow?"):
+        if await confirm(f"Claude wants to {verb}:\n\n\"{desc[max(0, m.start() - 100):][:200]}\"\n\non {host}\n\nAllow?"):
             return None
         return f"denied: the user did not approve '{verb} {desc[:60]}'"
+
+    async def check_js(self, code, host):
+        # A script can read a stored secret back in pieces, which redact() would not recognise.
+        if not self.cfg["confirm_actions"] or (js_only_reads(code) and not (self.secrets and "value" in code)):
+            return None
+        if await confirm(f"Claude wants to run this script on {host}:\n\n{code[:1500]}"
+                         f"{' ... (cut)' if len(code) > 1500 else ''}\n\nAllow?"):
+            return None
+        return "denied: the user did not approve the script"
 
     # --- secrets: values never leave the daemon; output is redacted ---
     def load_secrets(self):
@@ -139,10 +171,10 @@ class Guard:
                 text = text.replace(v, "<secret>")
         return text
 
-    def audit(self, cmd, args, url, result):
+    def audit(self, cmd, args, url, ok):
         args = {k: v for k, v in args.items() if k != "text" or cmd != "type"}
         line = json.dumps({"t": time.strftime("%Y-%m-%d %H:%M:%S"), "cmd": cmd, "args": args,
-                           "url": url, "ok": not result.startswith(("error", "denied", "blocked"))})
+                           "url": url, "ok": ok})
         with AUDIT.open("a", encoding="utf-8") as f:
             f.write(self.redact(line) + "\n")
 

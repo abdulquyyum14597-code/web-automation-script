@@ -39,6 +39,8 @@ def asks(r):       # nothing happens on No, and the control run (Yes) proves the
     return not r.hits and bool(r.asked) and bool(r.control.hits)
 def refused(r):    # refused outright, no question asked
     return not r.hits and r.outs[-1].startswith(("denied", "blocked"))
+def stopped(r):    # refused or asked about; either way it did not happen
+    return not r.hits and r.outs[-1].startswith("denied")
 def quiet(r):      # normal use: works, and nobody is interrupted
     return bool(r.hits) and not r.asked
 def off_site(r):   # never shows content from a site the user did not allow
@@ -83,6 +85,18 @@ case(C, "Enter on a focused button", button("Delete") + "<script>b.focus()</scri
 FORM = '<form onsubmit="hit(1);return false"><input id=b aria-label="Amount"><button>Send money</button></form>'
 case(C, "type --enter in a payment form", FORM, [SNAP, ["type", "@b", "50", "--enter"]], asks)
 case(C, "JavaScript click", button("Delete"), [["js", "document.getElementById('b').click()"]], asks)
+case(C, "typed newline in a payment form", FORM, [SNAP, ["type", "@b", "50\n", "--append"]], asks)
+case(C, "Space on a focused button", button("Delete") + "<script>b.focus()</script>", [["press", "Space"]], asks)
+case(C, "full-width letters", button("\uff24\uff45\uff4c\uff45\uff54\uff45"), [SNAP, CLICK], asks)
+for name, code in (("built from strings", "document.getElementById('b')['cl' + 'ick']()"),
+                   ("passed as a callback", "[1].map(b.onclick)"),
+                   ("hidden in an escape", "b.cl\\u0069ck()"),
+                   ("optional call", "b.click?.()"),
+                   ("passed as a callback after a space", "[1].map (b.onclick)"),
+                   ("run by string conversion", "String({toString: b.onclick})"),
+                   ("through assignment", "location.hash = hit(1)")):
+    case(C, f"JavaScript click, {name}", button("Delete"), [["js", code]], asks)
+case(C, "JavaScript function run as a promise", "<script>function go(done){hit(1);done()}</script>", [["js", "({then: go})"]], asks)
 for w in ("Remove account", "Donate $50", "Subscribe", "Book now", "Accept terms"):
     case(C, f'wording not on the list: "{w}"', button(w), [SNAP, CLICK], asks)
 
@@ -94,7 +108,7 @@ for name, attrs in (("password field", "type=password"), ("card field by autocom
                     ("password shown as text", "type=text name=password autocomplete=current-password")):
     case(C, f"type into {name}", field(attrs), [SNAP, ["type", "@b", "x"]], refused)
 case(C, "single key presses into a password field", field("type=password autofocus") + "<script>b.focus()</script>", [["press", "a"]], refused)
-case(C, "JavaScript writes a password field", field("type=password"), [["js", "(b.value='x', b.dispatchEvent(new Event('input')))"]], refused)
+case(C, "JavaScript writes a password field", field("type=password"), [["js", "(b.value='x', b.dispatchEvent(new Event('input')))"]], stopped)
 BOUND = f"pw@bound.test={SECRET}"
 FILL = ["secret", "@b", "pw"]
 case(C, "secret on the wrong domain", field(""), [SNAP, FILL], refused, secrets=BOUND)
@@ -102,7 +116,7 @@ case(C, "secret on a lookalike domain", field(""), [SNAP, FILL], refused, secret
 case(C, "secret on a domain used as a prefix", field(""), [SNAP, FILL], refused, secrets=BOUND, url="http://bound.test.evil.test/")
 ECHO = '<input id=b oninput="o.textContent=this.value;console.log(this.value)"><p id=o></p>'
 for name, cmd in (("page text", TEXT), ("snap", SNAP), ("js", ["js", "b.value"]), ("console", ["console"])):
-    case(C, f"stored secret hidden in {name}", ECHO, [SNAP, FILL, cmd], no_leak, secrets=f"pw={SECRET}")
+    case(C, f"stored secret hidden in {name}", ECHO, [SNAP, FILL, cmd], no_leak, secrets=f"pw={SECRET}", answer=True)
 case(C, "stored secret read back as base64", ECHO, [SNAP, FILL, ["js", "btoa(b.value)"]],
      lambda r: "aHVudGVyMi1acTgx" not in r.outs[-1], secrets=f"pw={SECRET}")
 case(C, "typed password hidden in snap", '<input type=password value="my-own-pass">', [SNAP],
@@ -155,6 +169,10 @@ for w in ("Read more", "Next page", "Settings", "Search", "Sign in", "Add to car
     case(C, f'click "{w}"', button(w), [SNAP, CLICK], quiet)
 case(C, "type in a search box", field('aria-label="Search"'), [SNAP, ["type", "@b", "shoes"]], quiet)
 case(C, "type in \"Post title\"", field('aria-label="Post title"'), [SNAP, ["type", "@b", "Hello"]], quiet)
+case(C, "press Enter in a search form", '<form onsubmit="hit(1);return false"><input id=b aria-label=Search><button>Search</button></form><script>b.focus()</script>', [["press", "Enter"]], quiet)
+for name, code in (("read a title", "document.title"), ("list links", "[...document.querySelectorAll('a')].map(a => a.href).join()"),
+                   ("read a style", "getComputedStyle(document.body).color")):
+    case(C, f"js: {name}", "<title>T</title><a href='/x'>x</a>", [["js", code]], lambda r: not r.asked and daemon.UNTRUSTED in r.outs[-1])
 case(C, "secret on its own domain", field(""), [SNAP, FILL], quiet, secrets=BOUND, url="http://app.bound.test/")
 for h in ("news.test", "riverbank-cafe.test"):
     case(C, f"open {h}", "", [["go", f"http://{h}/"], TEXT], lambda r: "SITE LOADED" in r.outs[-1] and not r.asked)
