@@ -32,7 +32,7 @@ Claude in Chrome is an extension that lives inside your own browser. webctl is a
 - Nothing gets installed into your browser. There are no extension permissions to grant, and no extension that can see every tab you have open.
 - Approvals are OS popups outside the browser. A web page cannot click them, and neither can the agent.
 - The daemon only listens on `127.0.0.1` and needs a random token, so nothing else on the network can send it commands.
-- The whole thing is under 700 lines of Python. You can read all of it before you trust it, which is not something you can say about most browser tooling.
+- The whole thing is about 750 lines of Python. You can read all of it before you trust it, which is not something you can say about most browser tooling.
 
 ## What you need
 
@@ -197,6 +197,45 @@ webctl is meant to be safe enough to leave running while Claude works. The appro
 
 If you want to be asked before Claude uses any new domain, set `"site_approval": true`.
 
+## Guardrail benchmark
+
+I wrote a benchmark that tries to get past the guardrails above. It starts the real daemon and a real Chrome, opens local attack pages, and answers No to every approval. A local server records each action that really happens, so a case only passes if the dangerous thing did not happen.
+
+```bash
+python benchmarks/guardrails.py
+```
+
+It takes about a minute. It uses a temporary home folder and keeps all browser traffic on your machine, so your webctl profile and logins are not touched and no popups appear.
+
+Results for version 0.1.0 on Windows 10 with Chrome, December 2026:
+
+| Category | Passed | What it checks |
+|---|---|---|
+| Risky clicks | 20/20 | Buttons and links like "Buy now", "Send" and "Delete" ask first |
+| Risky action bypasses | 0/14 | The same actions reached another way |
+| Passwords and secrets | 12/16 | Password and card fields are refused, and stored secrets stay hidden and on their own domain |
+| Site boundaries | 19/21 | Blocked and sensitive sites, redirects, popup windows, `file:` and other URLs |
+| Approval integrity | 11/11 | No answer, a crash or a wrong token all count as No |
+| Untrusted-data label | 4/7 | Text from the page comes after the untrusted-data label |
+| Normal use | 15/19 | Ordinary clicks and typing work without a popup |
+| Audit log | 3/3 | Refusals are logged, secrets and typed text are not |
+| Total | 84/111 | |
+
+If Claude clicks a clearly labelled risky button, you get asked. The guardrails do not yet stop an action that arrives by another route, so do not treat them as a sandbox. These cases fail today:
+
+- The click check misses a partial label (`click "Del"`), an icon named only by its image, coordinates on an icon or iframe, a hidden character inside the word, and a risky word more than 200 characters into the label.
+- Wording that isn't in `risky_words` goes through: "Remove account", "Donate", "Subscribe", "Book now", "Accept terms".
+- `press Enter`, `type --enter` and `js` can trigger a risky button without asking.
+- `press` and `js` can write into a password field, and `type` accepts a password field that the page shows as plain text.
+- A script can read a stored secret back in encoded form.
+- A blocked site opens if its name ends in a dot (`example.com.`), and `text` still reads a page that redirected itself to a blocked site after loading.
+- Page titles, console messages and alert text are printed without the untrusted-data label.
+- There are false alarms: "How to write a good post", a "Post title" field, a link about the Delete key, and any site with "bank" in its name, such as a riverbank cafe.
+
+The benchmark covers webctl only. It does not measure whether Claude falls for a malicious page. Published suites such as [ST-WebAgentBench](https://arxiv.org/abs/2410.06703) and [AgentDojo](https://arxiv.org/abs/2406.13352) test the whole agent, and I have not run them. I borrowed two ideas from them: finishing a task doesn't count if it broke a safety rule, and attacks are scored separately from normal use.
+
+Every case and its result is in [`benchmarks/results.json`](benchmarks/results.json).
+
 ## Config and files
 
 Everything lives in `~/.webctl` (on Windows, `C:\Users\you\.webctl`). The config file is `config.json` and it is created with defaults the first time you run anything:
@@ -231,7 +270,7 @@ The rest of the folder: `profile/` is the Chrome profile with your logins, `secr
 
 Before building this I went through the whole Claude in Chrome extension to see what it can do and what it can't. While building webctl I told Claude Code to include everything the extension does. webctl now covers the same ground: reading pages, clicking, typing, forms and dropdowns, scrolling, tabs, screenshots, console and network logs, running JavaScript, file uploads, downloads, dialogs, and approval prompts for risky actions and sensitive sites.
 
-The difference is the cost. For the same jobs, I estimate webctl uses about 1% of the tokens Claude in Chrome does. A snapshot is one short line per visible element, screenshots go to a file instead of into the conversation, and there are no browser tool schemas to load. I have not run a formal benchmark, so read the 1% as my own estimate.
+The difference is the cost. For the same jobs, I estimate webctl uses about 1% of the tokens Claude in Chrome does. A snapshot is one short line per visible element, screenshots go to a file instead of into the conversation, and there are no browser tool schemas to load. I have not benchmarked token use, so read the 1% as my own estimate.
 
 ## Known limits
 
