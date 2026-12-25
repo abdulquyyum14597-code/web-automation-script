@@ -13,7 +13,7 @@ import time
 import unicodedata
 from urllib.parse import urlparse
 
-from . import HOME
+from . import HOME, private_home
 
 CONFIG = HOME / "config.json"
 SECRETS = HOME / "secrets.env"
@@ -49,7 +49,7 @@ LOCAL = {"localhost", "127.0.0.1", "::1"}
 
 
 def load_config():
-    HOME.mkdir(exist_ok=True)
+    private_home()
     if not CONFIG.exists():
         CONFIG.write_text(json.dumps(DEFAULTS, indent=2))
     cfg = {**DEFAULTS, **json.loads(CONFIG.read_text(encoding="utf-8-sig"))}
