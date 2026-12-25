@@ -13,7 +13,7 @@ import time
 
 from playwright.async_api import async_playwright
 
-from . import HOME
+from . import HOME, private_home
 from .guard import Guard, confirm, host_of, load_config
 
 STATE = HOME / "daemon.json"
@@ -451,7 +451,7 @@ class Daemon:
 
 
 def main():
-    HOME.mkdir(exist_ok=True)
+    private_home()
     asyncio.run(Daemon().run())
 
 

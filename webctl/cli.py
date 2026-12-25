@@ -10,7 +10,7 @@ import sys
 import time
 from importlib import resources
 
-from . import HOME
+from . import HOME, private_home
 from .daemon import STATE
 
 
@@ -86,7 +86,7 @@ def connect_info():
 def ensure_daemon():
     if info := connect_info():
         return info
-    HOME.mkdir(exist_ok=True)
+    private_home()
     STATE.unlink(missing_ok=True)
     flags = 0x00000008 | 0x00000200 | 0x08000000 if sys.platform == "win32" else 0  # detached, no window
     log = open(HOME / "daemon.log", "w")

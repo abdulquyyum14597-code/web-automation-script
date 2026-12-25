@@ -195,8 +195,18 @@ webctl is meant to be safe enough to leave running while Claude works. The appro
 - Page output is labelled as untrusted data, and the skill tells Claude not to follow instructions it finds on a page.
 - Every command goes into `~/.webctl/audit.log` with secrets redacted.
 - The daemon only listens on `127.0.0.1` and needs a random token that is made each time it starts.
+- On macOS and Linux, `~/.webctl` can only be opened by your own user account, so other people on a shared computer can't read the token, your logins or your secrets.
 
 If you want to be asked before Claude uses any new domain, set `"site_approval": true`.
+
+## Tests
+
+The quick tests need no browser and run on every pull request, on Windows, macOS and Linux:
+
+```bash
+pip install -e ".[test]"
+python -m pytest
+```
 
 ## Guardrail benchmark
 
