@@ -45,6 +45,15 @@ It has code paths for Windows, macOS and Linux. The approval popups are native d
 
 ## Download and install
 
+The quick way needs Python and Git:
+
+```bash
+pip install git+https://github.com/abdulquyyum14597-code/web-automation-script
+webctl install-skill
+```
+
+If you don't have Chrome, also run `playwright install chromium`. If you want to read or change the code, install it from a copy of the repo instead:
+
 1. Clone the repo and go into the folder:
 
    ```bash
@@ -200,6 +209,8 @@ webctl is meant to be safe enough to leave running while Claude works. The appro
 If you want to be asked before Claude uses any new domain, set `"site_approval": true`.
 
 ## Tests
+
+Want to help? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The quick tests need no browser and run on every pull request, on Windows, macOS and Linux:
 
